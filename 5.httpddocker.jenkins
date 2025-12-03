@@ -1,0 +1,49 @@
+// create pipeline script for the httpd  builtin docker container pull the code from github and push it to docker hub
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_CREDENTIALS = credentials('dockerid') // Replace with your Jenkins credentials ID
+        DOCKER_IMAGE = 'kartickh/myhttpddocker' // Replace with your Docker Hub username and desired image name
+        GITHUB_REPO = 'https://github.com/kartick35/docker.git' 
+        GITHUB_CREDENTIALS = credentials('git') // Replace with your Jenkins GitHub credentials ID
+    }   
+    stages {
+        stage('Clone Repository') {
+            steps {
+                git credentialsId: "${GITHUB_CREDENTIALS}", url: "${GITHUB_REPO}", branch: 'master'
+            }
+        }
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    docker.build("${DOCKER_IMAGE}:latest", "-f 2.1httpddockerfile .")
+                }
+            }
+        }
+        stage('Push to Docker Hub') {
+            steps {
+                script {
+                    docker.withRegistry('https://registry.hub.docker.com', 'dockerid') {
+                        docker.image("${DOCKER_IMAGE}:latest").push()
+                        docker.image("${DOCKER_IMAGE}:latest").push('latest')
+                    }
+                }
+            }
+        }
+    }
+    post {
+        always {
+            script {
+                sh 'docker rmi ${DOCKER_IMAGE}:latest || true'
+            }
+            cleanWs()
+        }
+        success {
+            echo "✓ Pipeline executed successfully!"
+        }
+        failure {
+            echo "✗ Pipeline failed!"
+        }
+    }
+}  
